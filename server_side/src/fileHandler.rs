@@ -176,7 +176,7 @@ impl FileT {
         self.fileptr.write_all(& self.header.root.to_le_bytes()).unwrap(); 
         self.fileptr.write_all(& self.header.nbRec.to_le_bytes()).unwrap(); 
         self.fileptr.write_all(& self.header.lastBlock.to_le_bytes()).unwrap(); 
-            
+        
     }
    pub fn insert(&mut self , key : i32 , root : i32 ) -> Result<i32 , InsertError > {
 
@@ -208,7 +208,8 @@ impl FileT {
                     return self.insert(key , rootBlock.childs[0] ); 
                 
 
-            }else if  key > rootBlock.values[B-1]  {
+            }else if  key > rootBlock.values[B - 1]  {
+                
                  if rootBlock.childs[B] == 0 {
                     self.append_new_block(); 
                     rootBlock.childs[B] = self.header.lastBlock ;
@@ -245,17 +246,15 @@ impl FileT {
                 message.push_str(&self.read(root.childs[0]));
             }
             
-        println!("{:?}" , &root.values[..(root.degree )as usize ]); 
-        message.push_str(&format!("{:?}\n" ,&root.values[..(root.degree )as usize])); 
+            println!("{:?}" , &root.values[..(root.degree )as usize ]); 
+            message.push_str(&format!("{:?}\n" ,&root.values[..(root.degree )as usize])); 
 
-         for i in 1..(root.degree - 1 ) {
+         for i in 0..=(root.degree) {
             if root.childs[i as usize ] != 0 {
                  message.push_str(&self.read(root.childs[i as usize ]) );
             }
         }
-        if root.childs[(root.degree - 1 ) as usize ] != 0 {
-            message.push_str(&self.read(root.childs[(root.degree - 1 )as usize ])); 
-        }
+        
 
         
         }

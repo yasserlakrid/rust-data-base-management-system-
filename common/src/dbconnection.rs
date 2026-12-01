@@ -82,10 +82,10 @@ if mode == 'N' || mode == 'n' {
             };
           
             let mut connection = connectionArc.lock().unwrap();
-            println!("the request is {:?} , {:?} " , query.as_bytes() ,  query ); 
+           
             match  connection.write_all(&query.as_bytes()) {
-                Ok(some) => {println!("the response is {:?}" , some)},
-                Err(err) => {println!("the error is {}" , err)}  
+                Ok(some) => {},
+                Err(err) => {}  
             };
            
 

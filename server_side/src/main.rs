@@ -17,26 +17,12 @@ fn istablish_new_file(buf: &[u8] ){
     let startup_message =  split_startup(buf).unwrap() ; 
   
     let mut new_file = FileT::open( &startup_message.database , 'N').unwrap(); 
-    let test_keys: [i32; 50] = [
-        472, 91, 835, 15, 263, 604, 958, 340, 725, 58,
-        189, 511, 876, 402, 33, 697, 244, 780, 125, 569,
-        913, 306, 648, 71, 487, 852, 199, 534, 761, 24,
-        375, 920, 148, 683, 457, 806, 62, 291, 739, 518,
-        884, 109, 366, 627, 975, 213, 590, 46, 798, 421,
-    ];  
-    for key in test_keys {
-        let root = new_file.header.root;
-        new_file.insert(key, root).unwrap();
-    }
-    println!("the number of blocks in this file is {}" , new_file.header.lastBlock); 
-
-        new_file.read(new_file.header.root);
+    
 }
 
 fn performRequest(buf : &[u8] ,mut  stream : & TcpStream  )-> Result<i32 , DecodeError>{
     println!("oppening an existing file");
     let mut new_file = FileT::open( "data.bin", 'O').unwrap(); 
-
 
     let request = split_request(buf ,ACTIVE_CONNECTIONS.load(Ordering::Relaxed)  ); 
     let request = match request {
@@ -49,7 +35,7 @@ fn performRequest(buf : &[u8] ,mut  stream : & TcpStream  )-> Result<i32 , Decod
             println!("inserting the { } value into the file " ,request.body ); 
             match new_file.insert(request.body , new_file.header.root) {
                         
-                Ok(some) => { stream.write_all("200 OK".as_bytes()) ;} ,
+                Ok(some) => { stream.write_all(&format!("200 OK {} inserted " , request.body ).as_bytes()) ;} ,
                 Err(err) => {match err {
                     InsertError::Full => {
                         stream.write_all("104 Full".as_bytes()) ;
