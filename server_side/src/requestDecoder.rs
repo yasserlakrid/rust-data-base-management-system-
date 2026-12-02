@@ -2,7 +2,7 @@ use std::str;
 use std::sync::atomic::AtomicUsize;
 #[derive(Debug, PartialEq)]
 pub enum RequestT {
-    Read , Insert 
+    Read , Insert , Search 
 }
 pub struct StartupMessage {
    pub  tag: u8,
@@ -83,10 +83,10 @@ pub fn split_request(buf : &[u8] , start : usize ) -> Result<RequestMessage , De
     let typeR = match buf[0] {
         b'I' | b'i' => RequestT::Insert , 
         b'R' | b'r' => RequestT::Read , 
+        b'S' | b's' => RequestT::Search , 
         _ => return Err(DecodeError::UnexpectedKey(buf[0].to_string()))
     };
-    if typeR == RequestT::Insert {
-          println!("decoding the request {:?}" , String::from_utf8_lossy(& buf ) ); 
+    if typeR == RequestT::Insert || typeR == RequestT::Search {
     let buf = std::str::from_utf8(buf).unwrap();
     let mut parts = buf.split_whitespace();
 

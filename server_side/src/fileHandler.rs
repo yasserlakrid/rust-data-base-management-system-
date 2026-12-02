@@ -36,13 +36,13 @@ impl FileT {
             i32::from_le_bytes(buf)
         };
        
-        let mut values = [0i32 ; B]; 
+        let mut values = [-1i32 ; B]; 
         for value in values.iter_mut() {
             let mut buf = [0u8 ; 4] ;
             self.fileptr.read_exact(&mut buf); 
             *value = i32::from_le_bytes(buf); 
         }
-        let mut childs = [0i32 ; B + 1 ]; 
+        let mut childs = [-1i32 ; B + 1 ]; 
         for value in childs.iter_mut() {
             let mut buf = [0u8 ; 4] ;
             self.fileptr.read_exact(&mut buf); 
@@ -76,7 +76,7 @@ impl FileT {
 
     pub fn open(name : &str , mode : char ) -> Result<Self , io::Error > {
         let mut f = if mode == 'N' {
-           OpenOptions::new().read(true).write(true).create(true).open(name)
+            OpenOptions::new().read(true).write(true).create(true).open(name)
         }else{
             OpenOptions::new().read(true).write(true).create(false).open(name)
         };
@@ -124,8 +124,8 @@ impl FileT {
         if mode == 'N' || mode == 'n' {
          let mut firstBlock = Block {
                     degree : 0 ,
-                    values : [0i32 ; B],
-                    childs : [0i32 ; B+1]
+                    values : [-1i32 ; B],
+                    childs : [-1i32 ; B+1]
                 };
             filet.write_block(&firstBlock , 0); 
         }
@@ -135,7 +135,7 @@ impl FileT {
         Ok(filet)
 
     }
-   
+    
 }
 #[derive(Debug, PartialEq)]
 pub enum InsertError {
@@ -165,8 +165,8 @@ impl FileT {
        
         let mut firstBlock = Block {
                 degree : 0 ,
-                values : [0i32 ; B],
-                childs : [0i32 ; B+1]
+                values : [-1i32 ; B],
+                childs : [-1i32 ; B+1]
             };
 
         self.write_block(&firstBlock , (self.header.lastBlock + 1) as usize  );
@@ -199,7 +199,7 @@ impl FileT {
 
         } else {
             if key < rootBlock.values[0] {
-                if rootBlock.childs[0] == 0 {
+                if rootBlock.childs[0] == -1  {
                     self.append_new_block(); 
                     rootBlock.childs[0] = self.header.lastBlock ;
                     self.write_block(&rootBlock , root as usize );
@@ -210,7 +210,7 @@ impl FileT {
 
             }else if  key > rootBlock.values[B - 1]  {
                 
-                 if rootBlock.childs[B] == 0 {
+                 if rootBlock.childs[B] == -1{
                     self.append_new_block(); 
                     rootBlock.childs[B] = self.header.lastBlock ;
                     self.write_block(&rootBlock , root as usize );
@@ -221,7 +221,7 @@ impl FileT {
                 let mut ij = Ok(1) ; 
                 for i in 0..rootBlock.values.len() - 1 {
                     if rootBlock.values[i] < key && rootBlock.values[i + 1 ] > key  {
-                         if rootBlock.childs[i] == 0 {
+                         if rootBlock.childs[i] == -1{
                             self.append_new_block(); 
                             rootBlock.childs[i] = self.header.lastBlock ;
                             self.write_block(&rootBlock , root as usize );
@@ -242,7 +242,7 @@ impl FileT {
         let mut root = self.read_block(root as usize ).unwrap(); 
        
         if root.degree != 0 {
-            if root.childs[0] != 0 {
+            if root.childs[0] != -1{
                 message.push_str(&self.read(root.childs[0]));
             }
             
@@ -250,7 +250,7 @@ impl FileT {
             message.push_str(&format!("{:?}\n" ,&root.values[..(root.degree )as usize])); 
 
          for i in 0..=(root.degree) {
-            if root.childs[i as usize ] != 0 {
+            if root.childs[i as usize ] != -1{
                  message.push_str(&self.read(root.childs[i as usize ]) );
             }
         }
@@ -260,6 +260,43 @@ impl FileT {
         }
         
 message 
+
+    
+   }
+
+    pub fn search(&mut self , rootI : i32 , key : i32  ) -> bool {
+        
+        let mut root = self.read_block(rootI as usize ).unwrap(); 
+       
+        if root.degree > 0  && rootI != -1{
+            let mut result = false ; 
+            if root.values[0] > key {
+                if root.childs[0] == -1{return false ; }
+                result =  self.search(root.childs[0] , key ); 
+            } 
+            if root.values[(root.degree - 1) as usize ] < key {
+                if root.childs[(root.degree ) as usize ] == -1{return false ; }
+                result =  self.search(root.childs[(root.degree) as usize ] , key ); 
+            }
+          for i in 0 ..= ( root.degree - 1)  {
+                if root.values[i as usize ] == key { result =  true ;}
+                if i > 0 && i < root.degree - 1 {
+                    if root.values[i as usize ] < key && root.values[(i + 1 )  as usize  ] > key {
+                        if root.childs[(i)  as usize] == -1 {return false ; }
+                        result =  self.search(root.childs[(i)  as usize] , key ); 
+                    }
+                }
+
+        
+          }
+          return result ; 
+    
+        }else {
+            return false ; 
+        }
+
+        
+       
 
     
    }
