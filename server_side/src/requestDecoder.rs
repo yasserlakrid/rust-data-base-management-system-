@@ -1,18 +1,19 @@
 use std::str;
-use std::sync::atomic::AtomicUsize;
 #[derive(Debug, PartialEq)]
 pub enum RequestT {
-    Read , Insert , Search 
+    Read,
+    Insert,
+    Search,
 }
 pub struct StartupMessage {
-   pub  tag: u8,
-   pub  user: String,
-   pub  database: String,
+    pub tag: u8,
+    pub user: String,
+    pub database: String,
 }
 pub struct RequestMessage {
-    pub typeR : RequestT, 
-    pub length : i32 , 
-    pub body : i32 //for now the body is just an integer 
+    pub typeR: RequestT,
+    pub length: i32,
+    pub body: i32, //for now the body is just an integer
 }
 #[derive(Debug, PartialEq)]
 pub enum DecodeError {
@@ -43,7 +44,10 @@ pub fn split_startup(buf: &[u8]) -> Result<StartupMessage, DecodeError> {
     // 1. Length prefix (counts its own 4 bytes)
     let declared = i32::from_be_bytes(buf[0..4].try_into().unwrap());
     if declared < 0 || declared as usize != buf.len() {
-        return Err(DecodeError::LengthMismatch { declared, actual: buf.len() });
+        return Err(DecodeError::LengthMismatch {
+            declared,
+            actual: buf.len(),
+        });
     }
 
     // 2. Tag byte
@@ -77,37 +81,35 @@ pub fn split_startup(buf: &[u8]) -> Result<StartupMessage, DecodeError> {
         database: database.to_string(),
     })
 }
-pub fn split_request(buf : &[u8] , start : usize ) -> Result<RequestMessage , DecodeError> {
-
-  
+pub fn split_request(buf: &[u8], _start: usize) -> Result<RequestMessage, DecodeError> {
     let typeR = match buf[0] {
-        b'I' | b'i' => RequestT::Insert , 
-        b'R' | b'r' => RequestT::Read , 
-        b'S' | b's' => RequestT::Search , 
-        _ => return Err(DecodeError::UnexpectedKey(buf[0].to_string()))
+        b'I' | b'i' => RequestT::Insert,
+        b'R' | b'r' => RequestT::Read,
+        b'S' | b's' => RequestT::Search,
+        _ => return Err(DecodeError::UnexpectedKey(buf[0].to_string())),
     };
     if typeR == RequestT::Insert || typeR == RequestT::Search {
-    let buf = std::str::from_utf8(buf).unwrap();
-    let mut parts = buf.split_whitespace();
+        let buf = std::str::from_utf8(buf).unwrap();
+        let mut parts = buf.split_whitespace();
 
-    let cmd = parts.next().unwrap();                 
-    let length: i32 = parts.next().unwrap().parse().unwrap();
-    let body : i32 = parts.next().unwrap().parse().unwrap();
+        let _cmd = parts.next().unwrap();
+        let length: i32 = parts.next().unwrap().parse().unwrap();
+        let body: i32 = parts.next().unwrap().parse().unwrap();
 
- 
-    // for further development i'm tired tonigh 
-   // for i in 0..length {
+        // for further development i'm tired tonigh
+        // for i in 0..length {
 
-   // }
+        // }
 
-  
-    return Ok(RequestMessage {
-        typeR , length , body 
-    }); 
-    
+        return Ok(RequestMessage {
+            typeR,
+            length,
+            body,
+        });
     }
     Ok(RequestMessage {
-        typeR , length : 0 , body  : 0 
+        typeR,
+        length: 0,
+        body: 0,
     })
-   
 }
