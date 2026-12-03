@@ -49,7 +49,8 @@ fn performRequest(
             },
         },
         RequestT::Read => {
-            let message = new_file.read(rootValue) ; 
+            let mut message = new_file.read(rootValue) ; 
+            message.push_str("e");
             stream.write_all(message.as_bytes());
         }
         RequestT::Search => {

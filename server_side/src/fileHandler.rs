@@ -182,7 +182,7 @@ impl FileT {
     }
     pub fn insert(&mut self, key: i32, root: i32) -> Result<i32, InsertError> {
         let mut rootBlock = self.read_block(root as usize).unwrap();
-        let _i = 0;
+       
         if rootBlock.degree < B as i32 {
             match insert_in_array(&mut rootBlock.values, rootBlock.degree as usize, key) {
                 Ok(_some) => {
@@ -246,7 +246,7 @@ impl FileT {
         message
     }
 
-    pub fn search(&mut self, rootI: i32, key: i32) -> bool {
+    pub fn search(&mut self, rootI: i32, key: i32 ) -> bool {
         let root = self.read_block(rootI as usize).unwrap();
 
         if root.degree > 0 && rootI != -1 {
@@ -283,4 +283,43 @@ impl FileT {
             false
         }
     }
+    pub fn searchB(&mut self, rootI: i32, key: i32  , block : &mut i32  ) -> bool {
+        let root = self.read_block(rootI as usize).unwrap();
+
+        if root.degree > 0 && rootI != -1 {
+            let mut result = false;
+            if root.values[0] > key {
+                if root.childs[0] == -1 {
+                    return false;
+                }
+                result = self.search(root.childs[0], key);
+            }
+            if root.values[(root.degree - 1) as usize] < key {
+                if root.childs[(root.degree) as usize] == -1 {
+                    return false;
+                }
+                result = self.search(root.childs[(root.degree) as usize], key);
+            }
+            for i in 0..=(root.degree - 1) {
+                if root.values[i as usize] == key {
+                    result = true;
+                    *block = rootI ; 
+                }
+                if i > 0
+                    && i < root.degree - 1
+                    && root.values[i as usize] < key
+                    && root.values[(i + 1) as usize] > key
+                {
+                    if root.childs[(i) as usize] == -1 {
+                        return false;
+                    }
+                    result = self.search(root.childs[(i) as usize], key);
+                }
+            }
+            result
+        } else {
+            false
+        }
+    }
+    
 }

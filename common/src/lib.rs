@@ -1,2 +1,4 @@
+#![allow(warnings)]
+
+pub mod dbconnection;
 pub mod threadpool;
-pub mod dbconnection; 
