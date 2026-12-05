@@ -35,7 +35,7 @@ fn performRequest(
     let request = request?;
     let rootValue = new_file.header.root;
     match request.typeR {
-        RequestT::Insert => match &new_file.insert(request.body, rootValue) {
+        RequestT::Insert => match &new_file.insertB(request.body, rootValue) {
             Ok(_some) => {
                 stream.write_all(format!("200 OK {} inserted ", request.body).as_bytes());
             }

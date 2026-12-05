@@ -157,7 +157,31 @@ fn insert_in_array(values: &mut [i32], n: usize, key: i32) -> Result<usize, Inse
         }
     }
 }
+fn insert_in_array_overflow(values: &mut [i32], n: usize, key: i32) -> Result<Option<i32>, InsertError> {
+    let cap = values.len();
+    debug_assert!(n <= cap);
 
+    let pos = match values[..n].binary_search(&key) {
+        Ok(_) => return Err(InsertError::Duplicate),
+        Err(pos) => pos,
+    };
+
+    if n < cap {
+        // room available: shift right and insert
+        values.copy_within(pos..n, pos + 1);
+        values[pos] = key;
+        Ok(None)
+    } else if pos == cap {
+        // full, and key is larger than everything: key itself overflows
+        Ok(Some(key))
+    } else {
+        // full: the last value is pushed out, then shift right and insert
+        let overflow = values[cap - 1];
+        values.copy_within(pos..cap - 1, pos + 1);
+        values[pos] = key;
+        Ok(Some(overflow))
+    }
+}
 impl FileT {
     pub fn append_new_block(&mut self) {
         let firstBlock = Block {
@@ -321,5 +345,85 @@ impl FileT {
             false
         }
     }
+    pub fn insertB(&mut self , rootI : i32 , key : i32 )  -> Result<i32, InsertError> {
+        let mut insertingIndex = 0 ; 
+
+        if !self.searchB(rootI , key , &mut insertingIndex) {
+            let mut insertingBlock = self.read_block(insertingIndex as usize );
+            match insertingBlock {
+                Ok(mut blockI) => {
+                    if blockI.degree < B as i32 { // the block is not full insert directly 
+                        match insert_in_array(&mut blockI.values, blockI.degree as usize, key) {
+                            Ok(_some) => {
+                                blockI.degree += 1;
+                                self.write_block(&blockI, blockI.degree as usize);
+                                println!("inserting in an empty block "); 
+                            }
+                            Err(_err) => {},
+                        }
+                        return  Ok(1) ; 
+                    } else{ // the block is full split to two blocks and insert 
+                        self.append_new_block();
+                        let newBlockI = self.header.lastBlock as usize; 
+                        let mut newBlock = self.read_block(newBlockI ).unwrap(); 
+                        
+                        match insert_in_array_overflow(&mut blockI.values ,  blockI.degree as usize , key) {
+                            Ok(integer ) => {
+                                match integer {
+                                    Some(i) => {
+                                    //i is the largest key 
+                                    let mid = (blockI.degree / 2 + 1 )as usize ; 
+                                    
+                                    for i in mid ..(blockI.degree as usize) {
+                                        newBlock.values[i - mid] = blockI.values[i] ;
+                                        blockI.values[i] = -1 ; 
+                                    }
+                                    self.write_block(&blockI , insertingIndex as usize );
+                                    self.write_block(&newBlock , newBlockI);
+                                    
+                                    return self.insertB(rootI  ,blockI.values[(blockI.degree / 2 ) as usize ] ); 
+
+                                    },
+                                    None => {
+                                        return Err(InsertError::Full); 
+                                    }
+                                }
+                            },
+                            Err(err)=> {
+                                return Err(InsertError::Duplicate); 
+                            }
+                        }
+                    };
+
+                   
+
+                }, 
+                Err(_err) => {
+                 return Err(InsertError::Duplicate); 
+                }
+            }
+        }else{
+             return Err(InsertError::Duplicate); 
+        }
+    }
+}   
     
-}
+//  1. Search x,
+//  If v already exists , Goto 4. (End)
+//  Else, Let P be the last visited node (it is obviously a leaf)
+//  2. If ( P is not full )
+//  Insert x in P (using internal shifts) and Goto 4. (End)
+
+//  3. Else // If P is full, we must split P into two node :
+//  
+//  Allocate a new node ⇒ Q
+//  P : will contain the first half,
+//  Q : will contain the second half
+
+//  Let m be the middle value that separates the 2 halves
+//  // m must be now inserted in the parent of P ...
+//  x ←m ; P ← parent_of_P ; If (P == null ), P← AllocateNewRoot
+//  Goto 2.
+//  
+//  4. // End
+    
