@@ -35,9 +35,11 @@ fn performRequest(
     let request = request?;
     let rootValue = new_file.header.root;
     match request.typeR {
-        RequestT::Insert => match &new_file.insertB(request.body, rootValue) {
+        RequestT::Insert => match &new_file.insertB(request.body) {
             Ok(_some) => {
+               
                 stream.write_all(format!("200 OK {} inserted ", request.body).as_bytes());
+                
             }
             Err(err) => match err {
                 InsertError::Full => {
@@ -54,11 +56,12 @@ fn performRequest(
             stream.write_all(message.as_bytes());
         }
         RequestT::Search => {
+            let mut i = 0 ; let mut b = Vec::new() ; 
             stream.write_all(
                 format!(
                     "searching for {} {}",
                     request.body,
-                    new_file.search(rootValue, request.body)
+                    new_file.searchB(rootValue, request.body , &mut i , &mut b )
                 )
                 .as_bytes(),
             );
@@ -67,6 +70,7 @@ fn performRequest(
             println!("request not availbe for now");
         }
     }
+
     Ok(1)
 }
 fn handleRequest(mut stream: TcpStream, file: Arc<Mutex<Vec<FileT>>>) {
@@ -117,6 +121,7 @@ fn main() -> std::io::Result<()> {
         let new_file = Arc::clone(&new_file);
         newPool.sendtopool(move || {
             handleRequest(stream, new_file);
+            
         });
     }
     Ok(())

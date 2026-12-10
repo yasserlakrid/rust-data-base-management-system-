@@ -182,6 +182,17 @@ fn insert_in_array_overflow(values: &mut [i32], n: usize, key: i32) -> Result<Op
         Ok(Some(overflow))
     }
 }
+fn insert_in_array_childs(childs: &mut [i32; B + 1], count: usize, new_child: i32, pos: usize) {
+    assert!(pos <= count, "pos must be in 0..=count");
+    let mut count = count ; 
+    if count == B +1 {
+        count -= 1 ; 
+    }
+    // move childs[pos .. count] to childs[pos+1 .. count+1]
+    childs.copy_within(pos..count, pos + 1);
+    childs[pos] = new_child;
+}
+
 impl FileT {
     pub fn append_new_block(&mut self) {
         let firstBlock = Block {
@@ -257,10 +268,11 @@ impl FileT {
                 message.push_str(&self.read(root.childs[0]));
             }
 
-            println!("{:?}", &root.values[..(root.degree) as usize]);
+           
             message.push_str(&format!("{:?}\n", &root.values[..(root.degree) as usize]));
 
             for i in 1..=(root.degree) {
+                
                 if root.childs[i as usize] != -1 {
                     message.push_str(&self.read(root.childs[i as usize]));
                 }
@@ -269,161 +281,160 @@ impl FileT {
 
         message
     }
+  
 
-    pub fn search(&mut self, rootI: i32, key: i32 ) -> bool {
-        let root = self.read_block(rootI as usize).unwrap();
+    pub fn search(&mut self, root_i: i32, key: i32) -> bool {
+        let mut current = root_i;
 
-        if root.degree > 0 && rootI != -1 {
-            let mut result = false;
-            if root.values[0] > key {
-                if root.childs[0] == -1 {
-                    return false;
-                }
-                result = self.search(root.childs[0], key);
+        while current != -1 {
+            let block = match self.read_block(current as usize) {
+                Ok(b) => b,
+                Err(_) => return false,
+            };
+            let degree = block.degree as usize;
+
+            match block.values[..degree].binary_search(&key) {
+                Ok(_) => return true,                  // found in this block
+                Err(pos) => current = block.childs[pos], // go down to the child where the key would be
             }
-            if root.values[(root.degree - 1) as usize] < key {
-                if root.childs[(root.degree) as usize] == -1 {
-                    return false;
-                }
-                result = self.search(root.childs[(root.degree) as usize], key);
+        }
+        false // reached a -1 child: not in the tree
+}
+   pub fn searchB(&mut self, rootI: i32, key: i32, leaf: &mut i32, parents: &mut Vec<i32>) -> bool {
+    let mut current = rootI;
+    while current != -1 {
+        *leaf = current;
+        let block = match self.read_block(current as usize) {
+            Ok(b) => b,
+            Err(_) => return false,
+        };
+        let degree = block.degree as usize;
+        match block.values[..degree].binary_search(&key) {
+            Ok(_) => return true,
+            Err(pos) => {
+                let next = block.childs[pos];
+                if next == -1 { break; }      // current is the leaf
+                parents.push(current);        // push only ancestors
+                current = next;
             }
-            for i in 0..=(root.degree - 1) {
-                if root.values[i as usize] == key {
-                    result = true;
-                }
-                if i > 0
-                    && i < root.degree - 1
-                    && root.values[i as usize] < key
-                    && root.values[(i + 1) as usize] > key
-                {
-                    if root.childs[(i) as usize] == -1 {
-                        return false;
-                    }
-                    result = self.search(root.childs[(i) as usize], key);
-                }
-            }
-            result
-        } else {
-            false
         }
     }
-    pub fn searchB(&mut self, rootI: i32, key: i32  , block : &mut i32  ) -> bool {
-        let root = self.read_block(rootI as usize).unwrap();
+    false
+}
 
-        if root.degree > 0 && rootI != -1 {
-            let mut result = false;
-            if root.values[0] > key {
-                if root.childs[0] == -1 {
-                    return false;
-                }
-                result = self.search(root.childs[0], key);
-            }
-            if root.values[(root.degree - 1) as usize] < key {
-                if root.childs[(root.degree) as usize] == -1 {
-                    return false;
-                }
-                result = self.search(root.childs[(root.degree) as usize], key);
-            }
-            for i in 0..=(root.degree - 1) {
-                if root.values[i as usize] == key {
-                    result = true;
-                    *block = rootI ; 
-                }
-                if i > 0
-                    && i < root.degree - 1
-                    && root.values[i as usize] < key
-                    && root.values[(i + 1) as usize] > key
-                {
-                    if root.childs[(i) as usize] == -1 {
-                        return false;
-                    }
-                    result = self.search(root.childs[(i) as usize], key);
-                }
-            }
-            result
-        } else {
-            false
-        }
+pub fn insertB(&mut self, key: i32) -> Result<i32, InsertError> {
+    let mut blockNumber = -1;
+    let mut parents = vec![-1];              
+    let root = self.header.root;
+    if !self.searchB(root, key, &mut blockNumber, &mut parents) {
+        return self.insertInblock(key, -1, -1, &mut blockNumber, &mut parents);
     }
-    pub fn insertB(&mut self , rootI : i32 , key : i32 )  -> Result<i32, InsertError> {
-        let mut insertingIndex = 0 ; 
-
-        if !self.searchB(rootI , key , &mut insertingIndex) {
-            let mut insertingBlock = self.read_block(insertingIndex as usize );
-            match insertingBlock {
-                Ok(mut blockI) => {
-                    if blockI.degree < B as i32 { // the block is not full insert directly 
-                        match insert_in_array(&mut blockI.values, blockI.degree as usize, key) {
-                            Ok(_some) => {
-                                blockI.degree += 1;
-                                self.write_block(&blockI, blockI.degree as usize);
-                                println!("inserting in an empty block "); 
-                            }
-                            Err(_err) => {},
-                        }
-                        return  Ok(1) ; 
-                    } else{ // the block is full split to two blocks and insert 
-                        self.append_new_block();
-                        let newBlockI = self.header.lastBlock as usize; 
-                        let mut newBlock = self.read_block(newBlockI ).unwrap(); 
-                        
-                        match insert_in_array_overflow(&mut blockI.values ,  blockI.degree as usize , key) {
-                            Ok(integer ) => {
-                                match integer {
-                                    Some(i) => {
-                                    //i is the largest key 
-                                    let mid = (blockI.degree / 2 + 1 )as usize ; 
-                                    
-                                    for i in mid ..(blockI.degree as usize) {
-                                        newBlock.values[i - mid] = blockI.values[i] ;
-                                        blockI.values[i] = -1 ; 
-                                    }
-                                    self.write_block(&blockI , insertingIndex as usize );
-                                    self.write_block(&newBlock , newBlockI);
-                                    
-                                    return self.insertB(rootI  ,blockI.values[(blockI.degree / 2 ) as usize ] ); 
-
-                                    },
-                                    None => {
-                                        return Err(InsertError::Full); 
-                                    }
-                                }
-                            },
-                            Err(err)=> {
-                                return Err(InsertError::Duplicate); 
-                            }
-                        }
-                    };
-
+    Err(InsertError::Duplicate)
+}
+pub fn insertInblock(&mut self , key : i32 ,  leftChild : i32 , rightChild : i32 , blockNumber :&mut i32  , parents : &mut Vec<i32> ) -> Result<i32 , InsertError>{
+        let mut insertingBlock = self.read_block(*blockNumber as usize); 
+        match insertingBlock {
+            Ok(mut insertingBlock) => {
+                if insertingBlock.degree < B as i32 {
                    
+                    match insert_in_array(&mut insertingBlock.values, insertingBlock.degree as usize, key) {
+                        Ok(index) => {
+                            insertingBlock.childs[index as usize ] = leftChild ; 
+                            insertingBlock.childs[(index + 1) as usize ] = rightChild ; 
+                            insertingBlock.degree += 1 ; 
+                            self.write_block(&insertingBlock, *blockNumber as usize); 
+                          
+                            return Ok(index as i32) ; 
 
-                }, 
-                Err(_err) => {
-                 return Err(InsertError::Duplicate); 
+                        },
+                        Err(err) => {
+                            return Err(err) ; 
+                        } 
+                    }
+                    
+                }else{
+                   
+                     match insert_in_array_overflow(&mut insertingBlock.values ,  insertingBlock.degree as usize , key ) {
+                                Ok(integer ) => {
+                                    match integer {
+                                        Some(int) => {
+                                        self.append_new_block(); //creating new block 
+                                        let mut newinsertingBlock = self.header.lastBlock as usize; 
+                                        let mut newBlock = self.read_block(newinsertingBlock).unwrap(); 
+                                        
+                                        let mid = (insertingBlock.degree / 2 )as usize ; 
+                                        let midValue = insertingBlock.values[mid]; 
+                                        println!("the mid value is {} \n the overflow value is {} " , midValue , int ) ;
+                                        insertingBlock.values[mid] = -1 ;//deleting the value from the block to insert it into its parent 
+                                        //int is the largest key 
+                                        let degree = (insertingBlock.degree as usize);
+                                        for i in mid + 1   ..=degree {
+                                            if i != degree {
+                                                newBlock.values[i - mid - 1  ] = insertingBlock.values[i] ;
+                                                newBlock.degree += 1 ; 
+                                                insertingBlock.values[i] = -1  ; 
+                                                insertingBlock.degree -= 1  ; 
+                                            }
+
+                                            newBlock.childs[i - mid - 1  ] = insertingBlock.childs[i] ;
+                                            insertingBlock.childs[i] = -1  ; 
+                                            
+                                        }
+                                        
+                                        //this is of the middle value 
+                                        insertingBlock.degree -= 1 ; 
+                                        newBlock.values[newBlock.degree as usize ] = int ;
+                                        newBlock.degree +=1 ;
+
+                                       
+
+                                        self.write_block(&insertingBlock , *blockNumber as usize );
+                                        self.write_block(&newBlock , newinsertingBlock);
+                                        
+                                       
+
+                                        //at this point new block has a half the insertingBlock has the other half 
+                                        //i will check the parent and insert on it on both cases 
+
+                                        let leftChild =*blockNumber  as i32  ; 
+                                        let rightChild = newinsertingBlock   as i32 ;
+
+                                        //here i should pop the parents stack
+                                        let mut parent = parents.pop().unwrap_or(-1);
+
+                                        if parent == -1 {
+
+                                            self.append_new_block(); //creating new block 
+                                            parent = self.header.lastBlock ; 
+                                            self.header.root = parent; 
+
+
+                                        }
+
+                                        let res = self.insertInblock( midValue ,  leftChild , rightChild , &mut parent , parents) ;
+                                        println!("comeback");
+                                        return res ; 
+                                        
+
+
+                                        },
+                                        None => {
+                                            return Err(InsertError::Full); 
+                                        }
+                                    }
+                                },
+                                Err(err)=> {
+                                    return Err(InsertError::Duplicate); 
+                                }
+                            }
+                    
                 }
+            }, 
+            Err(err) => {
+                return Err(InsertError::Duplicate); 
             }
-        }else{
-             return Err(InsertError::Duplicate); 
         }
     }
-}   
     
-//  1. Search x,
-//  If v already exists , Goto 4. (End)
-//  Else, Let P be the last visited node (it is obviously a leaf)
-//  2. If ( P is not full )
-//  Insert x in P (using internal shifts) and Goto 4. (End)
 
-//  3. Else // If P is full, we must split P into two node :
-//  
-//  Allocate a new node ⇒ Q
-//  P : will contain the first half,
-//  Q : will contain the second half
-
-//  Let m be the middle value that separates the 2 halves
-//  // m must be now inserted in the parent of P ...
-//  x ←m ; P ← parent_of_P ; If (P == null ), P← AllocateNewRoot
-//  Goto 2.
-//  
-//  4. // End
-    
+}
