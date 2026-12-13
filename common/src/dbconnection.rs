@@ -114,7 +114,8 @@ impl DBconnection {
             .send(query.to_string())
             .expect("thread pool workers have stopped");
     }
-    pub fn get(&self) -> Vec<u8> {
-        self.receiver.lock().unwrap().recv().unwrap()
+    pub fn get(&self) -> String {
+        let response = self.receiver.lock().unwrap().recv().unwrap();
+        String::from_utf8_lossy(&response).to_string()
     }
 }
