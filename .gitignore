@@ -1,4 +1,6 @@
-/target
+/server_side/target
+/client_side/target
+/common/target
 /server_side/.env
 /client_side/.env
 /common/.env
