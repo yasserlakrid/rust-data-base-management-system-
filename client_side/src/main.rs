@@ -9,8 +9,9 @@ use std::sync::{
     Arc, Mutex,
 };
 
-const DB_ADDRESS: &str = "127.0.0.1:5123";
-const CLIENT_ADDRESS: &str = "127.0.0.1:5124";
+use dotenvy::dotenv ;
+use std::env ; 
+
 
 enum Request {
     Insert { length: i32, value: i32 },
@@ -91,9 +92,14 @@ fn handle_client(mut stream: TcpStream, db: Arc<Mutex<DBconnection>>) {
 }
 
 fn main() -> std::io::Result<()> {
+    
+    dotenv().ok(); 
+    let CLIENT_ADDRESS = &env::var("CLIENT_ADDRESS").unwrap();
+    let DB_ADDRESS = &env::var("DB_ADDRESS").unwrap(); 
+
     let listener = TcpListener::bind(CLIENT_ADDRESS)?;
     println!("the client server is listening at {}", CLIENT_ADDRESS);
-
+    
     let db = DBconnection::new("yasser", "data.bin", DB_ADDRESS, 'O');
     let db = match db {
         Some(db) => db,
