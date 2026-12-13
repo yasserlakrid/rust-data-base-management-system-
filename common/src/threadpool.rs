@@ -20,6 +20,8 @@ impl ThreadPool {
         for id in 0..size {
             let receiver = Arc::clone(&receiver);
             let operations_counter = Arc::clone(&operations_counter);
+            let mut poisonned = false ; 
+
             let thread = thread::spawn(move || {
                 loop {
                     loop {
@@ -39,11 +41,15 @@ impl ThreadPool {
                                     "the server didn't receive a job to execute instead {} ",
                                     err
                                 );
+                                poisonned = true ; 
                                 break;
                             }
                         };
+                        
                     }
+                    if poisonned{ break ; } ; 
                 }
+                poisonned = false ; 
             });
             threads.push(thread);
         }
