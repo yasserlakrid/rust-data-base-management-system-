@@ -113,8 +113,8 @@ fn main() -> std::io::Result<()> {
     let new_file = Arc::new(Mutex::new(files));
 
     let newPool = ThreadPool::new(4, cpt);
-    let listner = TcpListener::bind("127.0.0.1:5122").unwrap();
-    println!("the server is listening at port 5124");
+    let listner = TcpListener::bind("127.0.0.1:5123").unwrap();
+    println!("the server is listening at port 5123");
     for stream in listner.incoming() {
         println!("new connection comes ");
         let stream = stream?;

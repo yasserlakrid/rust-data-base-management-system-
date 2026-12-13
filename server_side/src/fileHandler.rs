@@ -1,6 +1,6 @@
 use std::fs::{File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
-
+ use std::error::Error;
 static B: usize = 5;
 static HEADER_SIZE: usize = 12;
 static BLOCK_SIZE: usize = 8 * B + 8;
@@ -364,7 +364,6 @@ pub fn insertInblock(&mut self , key : i32 ,  leftChild : i32 , rightChild : i32
                                         
                                         let mid = (insertingBlock.degree / 2 )as usize ; 
                                         let midValue = insertingBlock.values[mid]; 
-                                        println!("the mid value is {} \n the overflow value is {} " , midValue , int ) ;
                                         insertingBlock.values[mid] = -1 ;//deleting the value from the block to insert it into its parent 
                                         //int is the largest key 
                                         let degree = (insertingBlock.degree as usize);
@@ -412,7 +411,6 @@ pub fn insertInblock(&mut self , key : i32 ,  leftChild : i32 , rightChild : i32
                                         }
 
                                         let res = self.insertInblock( midValue ,  leftChild , rightChild , &mut parent , parents) ;
-                                        println!("comeback");
                                         return res ; 
                                         
 
@@ -435,6 +433,67 @@ pub fn insertInblock(&mut self , key : i32 ,  leftChild : i32 , rightChild : i32
             }
         }
     }
+    pub fn findInorder(&mut self , mut index :  usize   , parents: &mut Vec<i32> , deletingBlock : &Block , blockNumber : i32 ) -> Result<i32 , io::Error> {
+    let mut lc = -1 ; 
+    let mut lcBlock = self.read_block(self.header.root as usize ); 
+    let mut number = blockNumber  as usize ; 
+    while deletingBlock.childs[index] != -1 {//not a leaf 
+        lc = deletingBlock.childs[index];
+        parents.push(number as i32 ); 
+        number = index ;
+        lcBlock = self.read_block(lc as usize ); 
+        index = 0 ; //now we look for the smallest value 
+    }
+
+    return Ok(( number as i32))  ;
+
+}
+pub fn deleteInBlock(&mut self , blockNumber : &mut i32 , parents : &mut Vec<i32> , key : i32 )-> Result<i32 , InsertError> {
+    let mut deletingBlock = self.read_block(*blockNumber as usize ).unwrap(); 
     
+    let mut index = 0 ; 
+    for i in 0..B{  
+        if deletingBlock.childs[i] == key {
+            index = i ;
+            break ;
+        }
+    }
+    index += index +1 ;
+        //next inorder is starting at block index + 1 btw 
+        if deletingBlock.childs[0] != -1 {
+            let mut index = index as usize ; 
+            let mut inorder = self.findInorder(index , parents , &deletingBlock , *blockNumber ).unwrap(); //return the number of the inorder block 
+            let mut inorderBlock = self.read_block(inorder as usize ).unwrap(); 
+            deletingBlock.values[index] = inorderBlock.values[0];//replace with the first value in the inorder block
+
+            return self.deleteInBlock(&mut inorder , parents , inorderBlock.values[0] )  ; //deleting the first value in the inorder block
+        }else{
+            Self::deleteInArray(&mut deletingBlock.values , &mut (deletingBlock.degree as usize ), (index -1 ) as usize  ).unwrap();
+
+        }
+    return Ok(1); 
+
+
+}
+fn deleteInArray(arr: &mut [i32; B], len: &mut usize, index: usize) -> Option<i32> {
+    if index >= *len {
+        return None;
+    }
+    let removed = arr[index];
+    arr.copy_within(index + 1..*len, index); // shift left
+    *len -= 1;
+    Some(removed)
+}
+pub fn delete(&mut self, key: i32)-> Result<i32 , InsertError>{
+    let mut blockNumber = -1 ; 
+    let mut parents = Vec::new(); 
+    if self.searchB(self.header.root, key, &mut blockNumber, &mut parents) {
+        return self.deleteInBlock( &mut blockNumber, &mut parents , key );
+    }
+    return Err(InsertError::Duplicate); 
+}
+
+
+
 
 }
