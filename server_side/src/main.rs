@@ -106,7 +106,17 @@ fn handleRequest(mut stream: TcpStream, file: Arc<Mutex<Vec<FileT>>>) {
 
 fn main() -> std::io::Result<()> {
     dotenv().ok();
-    let ADDR : &str = &env::var("ADDR").unwrap() ;
+    let HOST : &str = &env::var("HOST").unwrap() ;
+    let PORT : &str = &env::var("PORT").unwrap() ;
+
+    let host = env::var("HOST")
+        .unwrap_or_else(|_| "127.0.0.1".to_string());
+
+    let port = env::var("PORT")
+        .unwrap_or_else(|_| "5124".to_string());
+
+    let address = format!("{}:{}", host, port);
+
     let cpt = Arc::new(AtomicUsize::new(0));
     let mut files = Vec::new();
     let new_file = FileT::open("data.bin", 'O');
@@ -119,8 +129,8 @@ fn main() -> std::io::Result<()> {
     let new_file = Arc::new(Mutex::new(files));
 
     let newPool = ThreadPool::new(4, cpt);
-    let listner = TcpListener::bind(ADDR).unwrap();
-    println!("the server is listening at port 5123");
+    let listner = TcpListener::bind(address).unwrap();
+    println!("the server is listening at port ");
     for stream in listner.incoming() {
         println!("new connection comes ");
         let stream = stream?;

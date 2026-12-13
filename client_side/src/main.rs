@@ -92,10 +92,25 @@ fn handle_client(mut stream: TcpStream, db: Arc<Mutex<DBconnection>>) {
 }
 
 fn main() -> std::io::Result<()> {
-    
+
     dotenv().ok(); 
-    let CLIENT_ADDRESS = &env::var("CLIENT_ADDRESS").unwrap();
-    let DB_ADDRESS = &env::var("DB_ADDRESS").unwrap(); 
+
+    let host = env::var("HOST")
+        .unwrap_or_else(|_| "127.0.0.1".to_string());
+
+    let port = env::var("PORT")
+        .unwrap_or_else(|_| "5124".to_string());
+
+    let CLIENT_ADDRESS = &format!("{}:{}", host, port);
+
+   
+    let host = env::var("DBHOST")
+        .unwrap_or_else(|_| "127.0.0.1".to_string());
+
+    let port = env::var("DBPORT")
+        .unwrap_or_else(|_| "5124".to_string());
+
+    let DB_ADDRESS = &format!("{}:{}", host, port);
 
     let listener = TcpListener::bind(CLIENT_ADDRESS)?;
     println!("the client server is listening at {}", CLIENT_ADDRESS);
