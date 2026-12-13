@@ -47,6 +47,10 @@ impl Request {
 fn handle_client(mut stream: TcpStream, db: Arc<Mutex<DBconnection>>) {
     let mut pending = Vec::new();
     let mut buf = [0u8; 1024];
+  
+    let db = db.lock().unwrap();
+
+    println!("new client connected: {}", stream.peer_addr().unwrap());
 
     loop {
         let n = match stream.read(&mut buf) {
@@ -72,13 +76,13 @@ fn handle_client(mut stream: TcpStream, db: Arc<Mutex<DBconnection>>) {
                     continue;
                 }
             };
-
-            let response = {
-                let db = db.lock().unwrap();
-                db.send(&request.to_query());
-                db.get()
-            };
-
+            println!("received request: {}", request.to_query());
+            
+            db.send(&request.to_query());
+            
+            let response =  db.get()  ; 
+                println!("sent response: {}", response);
+          
             if stream.write_all(response.as_bytes()).is_err() {
                 return;
             }
@@ -87,6 +91,9 @@ fn handle_client(mut stream: TcpStream, db: Arc<Mutex<DBconnection>>) {
 }
 
 fn main() -> std::io::Result<()> {
+    let listener = TcpListener::bind(CLIENT_ADDRESS)?;
+    println!("the client server is listening at {}", CLIENT_ADDRESS);
+
     let db = DBconnection::new("yasser", "data.bin", DB_ADDRESS, 'O');
     let db = match db {
         Some(db) => db,
@@ -100,10 +107,8 @@ fn main() -> std::io::Result<()> {
     let operations = Arc::new(AtomicUsize::new(0));
     let pool = ThreadPool::new(4, operations);
 
-    let listener = TcpListener::bind(CLIENT_ADDRESS)?;
-    println!("the client server is listening at {}", CLIENT_ADDRESS);
-
     for stream in listener.incoming() {
+     
         let stream = match stream {
             Ok(stream) => stream,
             Err(err) => {

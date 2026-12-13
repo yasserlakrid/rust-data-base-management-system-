@@ -90,13 +90,27 @@ impl DBconnection {
                     Err(_err) => {}
                 };
 
-                let mut buf = [0; 1024];
-                let n = connection.read(&mut buf).unwrap();
+                let is_read = matches!(
+                    query.trim_start().chars().next(),
+                    Some('R') | Some('r')
+                );
+                let mut response = Vec::new();
+                let mut buf = [0u8; 1024];
 
-                let response = &buf[..n];
+                loop {
+                    let n = match connection.read(&mut buf) {
+                        Ok(0) => break,
+                        Ok(n) => n,
+                        Err(_) => break,
+                    };
+                    response.extend_from_slice(&buf[..n]);
+                    if !is_read || response.last() == Some(&b'e') {
+                        break;
+                    }
+                }
 
                 response_send
-                    .send((*response).to_vec())
+                    .send(response)
                     .expect("faild response sending ");
             }
         });
