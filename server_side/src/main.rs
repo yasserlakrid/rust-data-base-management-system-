@@ -1,4 +1,6 @@
 #![allow(warnings)]
+use dotenvy::dotenv ;
+use std::env; 
 
 static ACTIVE_CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
 
@@ -100,7 +102,11 @@ fn handleRequest(mut stream: TcpStream, file: Arc<Mutex<Vec<FileT>>>) {
     }
 }
 
+
+
 fn main() -> std::io::Result<()> {
+    dotenv().ok();
+    let ADDR : &str = &env::var("ADDR").unwrap() ;
     let cpt = Arc::new(AtomicUsize::new(0));
     let mut files = Vec::new();
     let new_file = FileT::open("data.bin", 'O');
@@ -113,7 +119,7 @@ fn main() -> std::io::Result<()> {
     let new_file = Arc::new(Mutex::new(files));
 
     let newPool = ThreadPool::new(4, cpt);
-    let listner = TcpListener::bind("127.0.0.1:5123").unwrap();
+    let listner = TcpListener::bind(ADDR).unwrap();
     println!("the server is listening at port 5123");
     for stream in listner.incoming() {
         println!("new connection comes ");
