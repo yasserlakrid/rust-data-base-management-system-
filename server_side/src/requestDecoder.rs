@@ -23,6 +23,70 @@ pub enum DecodeError {
     MissingTerminator,
     InvalidUtf8,
     UnexpectedKey(String),
+    MalformedHttp,
+    UnsupportedTransferEncoding,
+}
+
+pub struct HttpRequest {
+    pub header: String,
+    pub body: Vec<u8>,
+    pub consumed: usize,
+}
+
+const MAX_HEADER_SIZE: usize = 64 * 1024;
+const MAX_BODY_SIZE: usize = 8 * 1024 * 1024;
+
+/// Splits one HTTP request into its header and its body.
+/// The HTTP method is ignored: the HTTP request is only used as a syntax
+/// wrapper, the body is what the old decoders (`split_startup`,
+/// `split_request`) must receive.
+/// Returns `Ok(None)` while the request is not fully received yet.
+pub fn split_http_request(buf: &[u8]) -> Result<Option<HttpRequest>, DecodeError> {
+    let header_end = match buf.windows(4).position(|w| w == b"\r\n\r\n") {
+        Some(pos) => pos,
+        None => {
+            if buf.len() > MAX_HEADER_SIZE {
+                return Err(DecodeError::MalformedHttp);
+            }
+            return Ok(None);
+        }
+    };
+    if header_end > MAX_HEADER_SIZE {
+        return Err(DecodeError::MalformedHttp);
+    }
+
+    let header =
+        str::from_utf8(&buf[..header_end]).map_err(|_| DecodeError::InvalidUtf8)?;
+    let mut content_length = 0usize;
+
+    // The first line is the request line (METHOD /path HTTP/1.1): ignored.
+    for line in header.split("\r\n").skip(1) {
+        let (name, value) = line.split_once(':').ok_or(DecodeError::MalformedHttp)?;
+        let name = name.trim();
+        let value = value.trim();
+        if name.eq_ignore_ascii_case("content-length") {
+            content_length = value.parse().map_err(|_| DecodeError::MalformedHttp)?;
+        } else if name.eq_ignore_ascii_case("transfer-encoding")
+            && !value.eq_ignore_ascii_case("identity")
+        {
+            return Err(DecodeError::UnsupportedTransferEncoding);
+        }
+    }
+    if content_length > MAX_BODY_SIZE {
+        return Err(DecodeError::MalformedHttp);
+    }
+
+    let body_start = header_end + 4;
+    let total = body_start + content_length;
+    if buf.len() < total {
+        return Ok(None);
+    }
+
+    Ok(Some(HttpRequest {
+        header: header.to_string(),
+        body: buf[body_start..total].to_vec(),
+        consumed: total,
+    }))
 }
 
 /// Reads one null-terminated string; returns it and the remaining bytes.

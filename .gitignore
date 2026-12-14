@@ -4,4 +4,6 @@
 /server_side/.env
 /client_side/.env
 /common/.env
+/server_side/cert.pem
+/server_side/key.pem
 
