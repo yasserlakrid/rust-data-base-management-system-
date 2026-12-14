@@ -5,8 +5,6 @@ use std::env;
 static ACTIVE_CONNECTIONS: AtomicUsize = AtomicUsize::new(0);
 
 use common::threadpool::ThreadPool;
-use rustls::pki_types::{CertificateDer, PrivateKeyDer, pem::PemObject};
-use rustls::{ServerConfig, ServerConnection, StreamOwned};
 use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::sync::{
@@ -63,7 +61,7 @@ fn performRequest(
                     writeHttpResponse(&mut *stream, "200 OK", "104 Full");
                 }
                 InsertError::Duplicate => {
-                    writeHttpResponse(&mut *stream, "100 ERR", "104 Duplicated");
+                    writeHttpResponse(&mut *stream, "200 ERR", "104 Duplicated");
                 }
             },
         },
@@ -91,10 +89,7 @@ fn performRequest(
 
     Ok(1)
 }
-fn handleRequest(
-    mut stream: StreamOwned<ServerConnection, TcpStream>,
-    file: Arc<Mutex<Vec<FileT>>>,
-) {
+fn handleRequest(mut stream: TcpStream, file: Arc<Mutex<Vec<FileT>>>) {
     let mut pending = Vec::new();
     loop {
         let mut buf = [0u8; 4096];
@@ -143,30 +138,6 @@ fn handleRequest(
     }
 }
 
-fn buildTlsConfig() -> Arc<ServerConfig> {
-    let cert_path = env::var("TLS_CERT").unwrap_or_else(|_| "cert.pem".to_string());
-    let key_path = env::var("TLS_KEY").unwrap_or_else(|_| "key.pem".to_string());
-
-    let certs: Vec<CertificateDer<'static>> = CertificateDer::pem_file_iter(&cert_path)
-        .expect("cannot open the TLS certificate")
-        .map(|cert| cert.expect("invalid TLS certificate"))
-        .collect();
-    let key = PrivateKeyDer::from_pem_file(&key_path).expect("cannot load the TLS private key");
-
-    rustls::crypto::ring::default_provider()
-        .install_default()
-        .ok();
-
-    let config = ServerConfig::builder()
-        .with_no_client_auth()
-        .with_single_cert(certs, key)
-        .expect("invalid TLS certificate / private key pair");
-
-    Arc::new(config)
-}
-
-
-
 fn main() -> std::io::Result<()> {
     dotenv().ok();
 
@@ -189,21 +160,12 @@ fn main() -> std::io::Result<()> {
     }
     let new_file = Arc::new(Mutex::new(files));
 
-    let tls_config = buildTlsConfig();
     let newPool = ThreadPool::new(4, cpt);
     let listner = TcpListener::bind(address).unwrap();
     println!("the server is listening at port ");
     for stream in listner.incoming() {
         println!("new connection comes ");
         let stream = stream?;
-        let conn = match ServerConnection::new(Arc::clone(&tls_config)) {
-            Ok(conn) => conn,
-            Err(err) => {
-                println!("tls setup failed: {}", err);
-                continue;
-            }
-        };
-        let stream = StreamOwned::new(conn, stream);
         let new_file = Arc::clone(&new_file);
         newPool.sendtopool(move || {
             handleRequest(stream, new_file);
