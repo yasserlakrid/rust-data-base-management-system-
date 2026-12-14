@@ -19,6 +19,17 @@ enum Request {
     Read,
 }
 
+fn writeHttpResponse(stream: &mut impl Write, status: &str, body: &str) {
+    let response = format!(
+        "HTTP/1.1 {}\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: keep-alive\r\n\r\n{}",
+        status,
+        body.len(),
+        body
+    );
+    let _ = stream.write_all(response.as_bytes());
+    let _ = stream.flush();
+}
+
 impl Request {
     fn decode(line: &str) -> Option<Self> {
         let mut parts = line.split_whitespace();
@@ -83,10 +94,8 @@ fn handle_client(mut stream: TcpStream, db: Arc<Mutex<DBconnection>>) {
             
             let response =  db.get()  ; 
                 println!("sent response: {}", response);
-          
-            if stream.write_all(response.as_bytes()).is_err() {
-                return;
-            }
+            writeHttpResponse(&mut stream, "200 OK", &response);
+           
         }
     }
 }

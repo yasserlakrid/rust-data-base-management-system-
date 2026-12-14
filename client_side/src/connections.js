@@ -2,7 +2,7 @@ const net = require("net");
 const readline = require("readline");
 
 const client = net.createConnection({ host: "127.0.0.1", port: 5124 }, () => {
-  console.log("connected to 127.0.0.1:5124");
+  console.log("connected to 127.0.0.1:5125");
 
   const input = readline.createInterface({
     input: process.stdin,
