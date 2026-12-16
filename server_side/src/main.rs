@@ -163,11 +163,11 @@ fn main() -> std::io::Result<()> {
     let newPool = ThreadPool::new(4, cpt);
     let listner = TcpListener::bind(address).unwrap();
     println!("the server is listening at port ");
-    
     for stream in listner.incoming() {
         println!("new connection comes ");
+        
+        let mutstream = stream?;
         writeHttpResponse(&mut stream, "200 OK", "connected to the database");
-        let stream = stream?;
         let new_file = Arc::clone(&new_file);
         newPool.sendtopool(move || {
             handleRequest(stream, new_file);

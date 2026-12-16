@@ -128,6 +128,9 @@ fn main() -> std::io::Result<()> {
             return Ok(());
         }
     };
+   
+   
+
     let db = Arc::new(Mutex::new(db));
 
     let operations = Arc::new(AtomicUsize::new(0));
