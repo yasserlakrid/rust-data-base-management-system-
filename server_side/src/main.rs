@@ -123,7 +123,7 @@ fn handleRequest(mut stream: TcpStream, file: Arc<Mutex<Vec<FileT>>>) {
             // 2. only the body is given to the old decoders
             let body = request.body;
             if body.is_empty() {
-                writeHttpResponse(&mut stream, "400 Bad Request", "missing request body");
+                writeHttpResponse(&mut stream, "400 Bad Request", "missing request body ahoooo ");
             } else if body.get(4) == Some(&b'S') {
                 istablish_new_file(&body, &file);
                 writeHttpResponse(&mut stream, "200 OK", "new file created");
