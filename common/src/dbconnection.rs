@@ -49,9 +49,10 @@ impl DBconnection {
 
         let mut connection = match connection {
             Ok(connection) => connection,
-            Err(_err) => {
-                println!("cannot connect to db");
-                return None;
+            Err(error) => {
+            println!("Connection failed: {}", error);
+            println!("Error kind: {:?}", error.kind());
+            return None ; 
             }
         };
         if mode == 'N' || mode == 'n' {

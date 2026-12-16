@@ -63,9 +63,11 @@ fn handle_client(mut stream: TcpStream, db: Arc<Mutex<DBconnection>>) {
     let db = db.lock().unwrap();
 
     println!("new client connected: {}", stream.peer_addr().unwrap());
-
+    writeHttpResponse(&mut stream, "200 OK", "server connected");
+        
     loop {
-        let n = match stream.read(&mut buf) {
+        
+            let n = match stream.read(&mut buf) {
             Ok(0) => break,
             Ok(n) => n,
             Err(_) => break,
@@ -73,28 +75,32 @@ fn handle_client(mut stream: TcpStream, db: Arc<Mutex<DBconnection>>) {
         pending.extend_from_slice(&buf[..n]);
 
         while let Some(end) = pending.iter().position(|&b| b == b'\n') {
+           
             let line = pending.drain(..=end).collect::<Vec<u8>>();
             let line = String::from_utf8_lossy(&line);
             let line = line.trim();
-
+            
             if line.is_empty() {
                 continue;
             }
-
+             
             let request = match Request::decode(line) {
                 Some(request) => request,
                 None => {
-                    let _ = stream.write_all(b"invalid request");
+                    println!("start err recieving requests {}" , line );
+                    let _ = writeHttpResponse(&mut stream , "101 ERR" , "invalid request");
                     continue;
                 }
             };
+            
+
             println!("received request: {}", request.to_query());
             
             db.send(&request.to_query());
             
             let response =  db.get()  ; 
                 println!("sent response: {}", response);
-            writeHttpResponse(&mut stream, "200 OK", &response);
+                writeHttpResponse(&mut stream, "200 OK", &response);
            
         }
     }
@@ -120,7 +126,7 @@ fn main() -> std::io::Result<()> {
     let listener = TcpListener::bind(CLIENT_ADDRESS)?;
     println!("the client server is listening at {}", CLIENT_ADDRESS);
     
-    let db = DBconnection::new("yasser", "data.bin", &DB_ADDRESS, 'O');
+    let db = DBconnection::new("yasser", "data.bin", "rust-data-base-management-system.onrender.com:443", 'O');
     let db = match db {
         Some(db) => db,
         None => {
@@ -130,7 +136,6 @@ fn main() -> std::io::Result<()> {
     };
    
    
-
     let db = Arc::new(Mutex::new(db));
 
     let operations = Arc::new(AtomicUsize::new(0));
@@ -138,13 +143,14 @@ fn main() -> std::io::Result<()> {
 
     for stream in listener.incoming() {
      
-        let stream = match stream {
+        let mut stream = match stream {
             Ok(stream) => stream,
             Err(err) => {
                 println!("connection failed: {}", err);
                 continue;
             }
         };
+        
         let db = Arc::clone(&db);
         pool.sendtopool(move || handle_client(stream, db));
     }

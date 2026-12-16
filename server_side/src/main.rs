@@ -165,8 +165,7 @@ fn main() -> std::io::Result<()> {
     println!("the server is listening at port ");
     for stream in listner.incoming() {
         println!("new connection comes ");
-        
-        let mutstream = stream?;
+        let mut stream = stream?;
         writeHttpResponse(&mut stream, "200 OK", "connected to the database");
         let new_file = Arc::clone(&new_file);
         newPool.sendtopool(move || {
